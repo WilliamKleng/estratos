@@ -50,7 +50,7 @@ async function carga() {
 function pinta({ ahora, personas, visitas }) {
   const n = personas.length, cuantas = {}, dias = new Map(), hoy = dia0(ahora); for (const [j, t] of visitas) { cuantas[j] = (cuantas[j] ?? 0) + 1; const d = dia0(t); if (!dias.has(d)) dias.set(d, new Set()); dias.get(d).add(j); }
   pon($('hora'), `Actualizado a las ${new Date(ahora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`); pon($('total'), n.toLocaleString('es')); const mas = personas.filter(p => p.segundos >= 60), vuelven = personas.filter(p => cuantas[p.n] > 1).length, orden = mas.map(p => p.segundos).sort((a, b) => a - b), medio = orden.length ? orden[Math.floor((orden.length - 1) / 2)] : 0;
-  pon($('total-n'), n ? `${plural(mas.length, 'jugó', 'jugaron')} más de un minuto` : 'Todavía nadie. Cuando alguien juegue, tocá Actualizar y aparece.');
+  pon($('total-n'), n ? `${plural(mas.length, 'jugó', 'jugaron')} más de un minuto` : 'Todavía nadie. Quien ya tenía el juego abierto tiene que recargar la página para empezar a contar.');
   $('fichas').replaceChildren(...[['Hoy', (dias.get(hoy)?.size ?? 0).toLocaleString('es'), 'entraron hoy'], ['Volvieron', vuelven.toLocaleString('es'), n ? `${Math.round(vuelven / n * 100)} % volvió otro rato` : 'entraron más de una vez'], ['Tiempo típico', medio ? rato(medio) : '—', 'la mitad jugó más que esto'], ['Lo terminaron', personas.filter(p => p.final).length.toLocaleString('es'), 'llegaron a un final']].map(([a, b, c]) => { const s = crea('section'); s.append(crea('span', 'bajo', a), crea('b', '', b), crea('span', 'bajo', c)); return s; }));
   const L = Array.from({ length: 14 }, (_, i) => { const d = new Date(hoy); d.setDate(d.getDate() - 13 + i); return +d; }), V = L.map(d => dias.get(d)?.size ?? 0), top = Math.max(2, ...V), paso = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(p => top / p <= 4) ?? 10000, max = Math.ceil(top / paso) * paso, fecha = d => new Date(d).toLocaleDateString('es', { day: 'numeric', month: 'short' });
   $('eje').replaceChildren(...Array.from({ length: max / paso + 1 }, (_, i) => { const e = crea('span', '', String(i * paso)); e.style.bottom = `${i * paso / max * 100}%`; return e; }));
@@ -65,5 +65,5 @@ const mio = () => { const no = !!guarda('estratos.nocuenta'); pon($('mio'), no ?
 $('cambia').addEventListener('click', () => { const no = !!guarda('estratos.nocuenta'); if (no) { guarda('estratos.nocuenta', null); guarda('estratos.cuenta', null); guarda('estratos.sicuenta', '1'); } else { guarda('estratos.nocuenta', '1'); guarda('estratos.sicuenta', null); } void carga(); });
 $('pide').addEventListener('submit', e => { e.preventDefault(); clave = $('clave').value.trim(); void carga(); }); $('otra').addEventListener('click', () => void carga());
 if (clave && !guarda('estratos.sicuenta')) guarda('estratos.nocuenta', '1');
-void carga();
+void carga(); setInterval(() => { if (!document.hidden && !$('todo').hidden) void carga(); }, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('todo').hidden) void carga(); });        // se pone al día solo
 </script></body></html>
