@@ -20,16 +20,17 @@ section { background: var(--caja); border-radius: 10px; padding: 18px; min-width
 .tabla { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 14px; } th { text-align: left; color: var(--suave); font-weight: 500; } th, td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--linea); white-space: nowrap; font-variant-numeric: tabular-nums; } td.n, th.n { text-align: right; }
 #globo { position: fixed; z-index: 2; pointer-events: none; background: #05040c; border: 1px solid var(--linea); border-radius: 6px; padding: 7px 10px; font-size: 14px; max-width: 240px; } #globo b { display: block; }
 #aviso { display: grid; gap: 12px; } #aviso form { display: flex; flex-wrap: wrap; gap: 8px; } #aviso input { flex: 1 1 220px; } a { color: var(--luz); }
+#mia { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / .12); } #mia p { flex: 1 1 260px; margin: 0; }
 </style></head><body><main>
 <header><div><h1>Estratos</h1><p class="bajo" id="hora">Quién juega</p></div><button id="otra" hidden>Actualizar</button></header>
 <section id="aviso" hidden><p id="aviso-t"></p><form id="pide"><input id="clave" autocomplete="off" aria-label="Clave" placeholder="Pegá tu clave"><button>Entrar</button></form></section>
 <div id="todo" hidden style="display:grid;gap:16px">
-<section id="gente"><span class="bajo">Personas que lo jugaron</span><b id="total"></b><p class="bajo" id="total-n"></p></section>
+<section id="gente"><span class="bajo">Personas que lo jugaron</span><b id="total"></b><p class="bajo" id="total-n"></p><div id="mia"><p id="mio"></p><button id="cambia"></button></div></section>
 <div id="fichas"></div>
 <section><h2>Personas por día</h2><p class="bajo">Últimos 14 días</p><div id="dias"><div id="eje"></div><div id="cols"></div><div id="pies"></div></div></section>
 <section><h2>Hasta dónde llegan</h2><p class="bajo">Cuántas personas alcanzaron cada época</p><div id="epocas"></div></section>
 <section><h2>Una por una</h2><p class="bajo">Las últimas en jugar, primero</p><div class="tabla"><table><thead><tr><th>Persona</th><th class="n">Jugado</th><th>Llegó a</th><th class="n">Metros</th><th class="n">Visitas</th><th>Última vez</th><th>Primera vez</th></tr></thead><tbody id="filas"></tbody></table></div></section>
-<section class="bajo" style="display:grid;gap:10px"><p>Cuenta aparatos, no personas exactas: quien juega en el móvil y en el PC sale dos veces. Es anónimo, así que no se puede saber quién es cada uno.</p><p id="mio"></p><div><button id="cambia"></button></div></section>
+<section class="bajo" style="display:grid;gap:10px"><p>Cuenta aparatos, no personas exactas: quien juega en el móvil y en el PC sale dos veces. Es anónimo, así que no se puede saber quién es cada uno.</p></section>
 </div></main><div id="globo" hidden></div>
 <script type="module">
 const API = 'https://wrbkeqpjxhjtrwzulkfw.supabase.co/rest/v1/rpc/mira', LLAVE = 'sb_publishable_j3MVfGGlP3RHu5ZueJS_sw_k3TcZ7fe', $ = id => document.getElementById(id);
@@ -50,7 +51,7 @@ async function carga() {
 function pinta({ ahora, personas, visitas }) {
   const n = personas.length, cuantas = {}, dias = new Map(), hoy = dia0(ahora); for (const [j, t] of visitas) { cuantas[j] = (cuantas[j] ?? 0) + 1; const d = dia0(t); if (!dias.has(d)) dias.set(d, new Set()); dias.get(d).add(j); }
   pon($('hora'), `Actualizado a las ${new Date(ahora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`); pon($('total'), n.toLocaleString('es')); const mas = personas.filter(p => p.segundos >= 60), vuelven = personas.filter(p => cuantas[p.n] > 1).length, orden = mas.map(p => p.segundos).sort((a, b) => a - b), medio = orden.length ? orden[Math.floor((orden.length - 1) / 2)] : 0;
-  pon($('total-n'), n ? `${plural(mas.length, 'jugó', 'jugaron')} más de un minuto` : 'Todavía nadie. Quien ya tenía el juego abierto tiene que recargar la página para empezar a contar.');
+  pon($('total-n'), n ? `${plural(mas.length, 'jugó', 'jugaron')} más de un minuto` : `${guarda('estratos.nocuenta') ? 'Todavía no entró nadie más que vos' : 'Todavía nadie'}. Quien ya tenía el juego abierto de antes tiene que recargar la página para empezar a contar.`);
   $('fichas').replaceChildren(...[['Hoy', (dias.get(hoy)?.size ?? 0).toLocaleString('es'), 'entraron hoy'], ['Volvieron', vuelven.toLocaleString('es'), n ? `${Math.round(vuelven / n * 100)} % volvió otro rato` : 'entraron más de una vez'], ['Tiempo típico', medio ? rato(medio) : '—', 'la mitad jugó más que esto'], ['Lo terminaron', personas.filter(p => p.final).length.toLocaleString('es'), 'llegaron a un final']].map(([a, b, c]) => { const s = crea('section'); s.append(crea('span', 'bajo', a), crea('b', '', b), crea('span', 'bajo', c)); return s; }));
   const L = Array.from({ length: 14 }, (_, i) => { const d = new Date(hoy); d.setDate(d.getDate() - 13 + i); return +d; }), V = L.map(d => dias.get(d)?.size ?? 0), top = Math.max(2, ...V), paso = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(p => top / p <= 4) ?? 10000, max = Math.ceil(top / paso) * paso, fecha = d => new Date(d).toLocaleDateString('es', { day: 'numeric', month: 'short' });
   $('eje').replaceChildren(...Array.from({ length: max / paso + 1 }, (_, i) => { const e = crea('span', '', String(i * paso)); e.style.bottom = `${i * paso / max * 100}%`; return e; }));
@@ -61,7 +62,7 @@ function pinta({ ahora, personas, visitas }) {
   mio();
 }
 /* quien abre el panel es el autor: su aparato deja de contar solo */
-const mio = () => { const no = !!guarda('estratos.nocuenta'); pon($('mio'), no ? 'Este aparato es tuyo y no se cuenta.' : 'Este aparato se cuenta como uno más.'); pon($('cambia'), no ? 'Contar este aparato' : 'No contar este aparato'); };
+const mio = () => { const no = !!guarda('estratos.nocuenta'); pon($('mio'), no ? 'El contador funciona. Tus partidas en este navegador no se suman: acá solo salen los demás.' : 'Tus partidas en este navegador también se suman.'); pon($('cambia'), no ? 'Contarme también' : 'No contarme'); };
 $('cambia').addEventListener('click', () => { const no = !!guarda('estratos.nocuenta'); if (no) { guarda('estratos.nocuenta', null); guarda('estratos.cuenta', null); guarda('estratos.sicuenta', '1'); } else { guarda('estratos.nocuenta', '1'); guarda('estratos.sicuenta', null); } void carga(); });
 $('pide').addEventListener('submit', e => { e.preventDefault(); clave = $('clave').value.trim(); void carga(); }); $('otra').addEventListener('click', () => void carga());
 if (clave && !guarda('estratos.sicuenta')) guarda('estratos.nocuenta', '1');
